@@ -643,8 +643,8 @@ export default function SeatPickPanel({
               onRemoveMember={seat.removeAvoidMember}
             />
           )}
-          {/* 자리 조작 방법 (동작별 아이콘 카드) */}
-          <SeatGuide placedCount={seat.placedCount} hideCount={hidePlaced} />
+          {/* 자리 조작 방법 (동작별 아이콘 카드) — 보기 off 시 숨김 */}
+          {!hidePlaced && <SeatGuide placedCount={seat.placedCount} hideCount={hidePlaced} />}
         </div>
         <div className="min-w-0 relative">
         <SeatGrid

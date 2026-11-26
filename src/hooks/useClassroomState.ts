@@ -1486,6 +1486,12 @@ export function useClassroomState(options?: ClassroomStateOptions) {
           ? customWorkerNames
           : activeWorkers;
 
+      // 대타로 들어간 학생은 중복지급 방지 정책에서 제외한다.
+      const pinchMap = parsePinchHitters(r.pinchHitterStudent);
+      const substituteNames = new Set(
+        Object.values(pinchMap).map((n) => resolveStudentName(n, students))
+      );
+
       // 세금 공제: applyTax가 true이고 비과세가 아닐 때 단일 세율 적용
       const shouldDeductTax = applyTax && taxConfig.taxMethod !== "TAX_FREE";
       const taxPerWorker = shouldDeductTax ? calculateTax("income", r.pay, taxConfig) : 0;
@@ -1502,7 +1508,8 @@ export function useClassroomState(options?: ClassroomStateOptions) {
       const payPlan: { name: string; times: number }[] = [];
       const alreadyPaidWorkers: string[] = [];
       occurrences.forEach((count, name) => {
-        const priorCount = countStudentRoutinePaid(r, name, ledgerHistory);
+        const isSubstitute = substituteNames.has(name);
+        const priorCount = isSubstitute ? 0 : countStudentRoutinePaid(r, name, ledgerHistory);
         const times = Math.max(0, count - priorCount);
         if (times > 0) payPlan.push({ name, times });
         else alreadyPaidWorkers.push(name);
@@ -1575,6 +1582,11 @@ export function useClassroomState(options?: ClassroomStateOptions) {
         for (const r of payable) {
           const targetWorkers = getActiveRoutineWorkers(r, students, false);
 
+          const pinchMap = parsePinchHitters(r.pinchHitterStudent);
+          const substituteNames = new Set(
+            Object.values(pinchMap).map((n) => resolveStudentName(n, students))
+          );
+
           // 대타 중복 등 한 명이 여러 몫을 맡으면 그 횟수만큼 중복 지급
           const occurrences = new Map<string, number>();
           for (const wName of targetWorkers) {
@@ -1582,7 +1594,8 @@ export function useClassroomState(options?: ClassroomStateOptions) {
           }
           const payPlan = new Map<string, number>();
           occurrences.forEach((count, name) => {
-            const priorCount = countStudentRoutinePaid(r, name, ledgerHistory);
+            const isSubstitute = substituteNames.has(name);
+            const priorCount = isSubstitute ? 0 : countStudentRoutinePaid(r, name, ledgerHistory);
             const times = Math.max(0, count - priorCount);
             totalExcludedCount += count - times;
             if (times > 0) payPlan.set(name, times);
