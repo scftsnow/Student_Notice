@@ -1,7 +1,18 @@
 import { ClassroomRoutine, LedgerRecord } from "@/types/classroom";
+import { parsePinchHitters } from "@/lib/routineUtils";
 
 /** 대타 급여 장부 기록 표시자 */
 export const SUBSTITUTE_PAY_MARKER = "(대타)";
+
+/** 현재 해당 자리가 대타 지정 상태인지 (대타 하이라이트는 이때만 의미가 있다) */
+function isCurrentlySubstitute(routine: ClassroomRoutine | undefined, studentName: string): boolean {
+  if (!routine || !studentName) return false;
+  const pinchMap = parsePinchHitters(routine.pinchHitterStudent);
+  return Object.values(pinchMap).some((raw) => {
+    const name = String(raw ?? "").trim();
+    return name !== "" && name !== "none" && name === studentName;
+  });
+}
 
 export interface RoutinePayPeriodStatus {
   isPaid: boolean; // 일반(원래 당번) 급여 지급 여부
@@ -158,6 +169,7 @@ export function checkStudentRoutinePaid(
 
   const resetAt = routine.paidResetAt;
   const resetDay = resetAt ? resetAt.slice(0, 10) : null;
+  const currentSub = isCurrentlySubstitute(routine, studentName);
 
   type PaidInfo = { paidAt: string; recordId?: number | string };
   let normalPaid: PaidInfo | null = null;
@@ -171,7 +183,8 @@ export function checkStudentRoutinePaid(
 
     const info: PaidInfo = { paidAt: record.date || "", recordId: record.id };
     if (isSubstituteRecord(record)) {
-      if (!substitutePaid) substitutePaid = info;
+      // 대타 지정이 풀린 뒤(순서 넘김 등)에는 예전 대타 급여 기록을 표시하지 않는다.
+      if (currentSub && !substitutePaid) substitutePaid = info;
     } else if (!normalPaid) {
       normalPaid = info;
     }
