@@ -181,15 +181,26 @@ export default function RoutineElementInCanvas({
         const detail = pinchDetails[workerIdx];
         const isSubstituted = Boolean(detail && detail.name && detail.name !== "none");
         const payStatus = checkStudentRoutinePaid(routine, currentWorker, ledgerHistory);
-        const colorCls = payStatus.isPaid
-          ? theme === "white"
+        let colorCls = "";
+        if (payStatus.isPaid) {
+          colorCls = theme === "white"
             ? "text-lime-700 bg-lime-100/90 px-1 rounded font-black decoration-lime-600"
-            : "text-lime-300 font-extrabold decoration-lime-300 drop-shadow-[0_0_8px_rgba(163,230,53,0.85)]"
-          : isSubstituted ? "text-amber-400 decoration-amber-400" : customColor ? "" : workerColor;
-        const style = customColor && !isSubstituted && !payStatus.isPaid ? `style="color:${customColor};"` : "";
+            : "text-lime-300 font-extrabold decoration-lime-300 drop-shadow-[0_0_8px_rgba(163,230,53,0.85)]";
+        } else if (payStatus.isSubstitutePaid) {
+          colorCls = theme === "white"
+            ? "text-orange-700 bg-orange-100/90 px-1 rounded font-black decoration-orange-600"
+            : "text-orange-300 font-extrabold decoration-orange-300 drop-shadow-[0_0_8px_rgba(251,146,60,0.85)]";
+        } else if (isSubstituted) {
+          colorCls = "text-amber-400 decoration-amber-400";
+        } else {
+          colorCls = customColor ? "" : workerColor;
+        }
+        const style = customColor && !isSubstituted && !payStatus.isPaid && !payStatus.isSubstitutePaid ? `style="color:${customColor};"` : "";
         const titleText = payStatus.isPaid
           ? `${escapeHtml(currentWorker || "당번")} — ${payStatus.periodLabel} 지급 완료 (${payStatus.paidAt || "방금"}) · 클릭: 메뉴`
-          : `${escapeHtml(currentWorker || "당번")} — 클릭: 메뉴`;
+          : payStatus.isSubstitutePaid
+            ? `${escapeHtml(currentWorker || "당번")} — ${payStatus.periodLabel} 대타 급여 지급 완료 · 클릭: 메뉴`
+            : `${escapeHtml(currentWorker || "당번")} — 클릭: 메뉴`;
         parts.push(
           `<span data-worker-index="${workerIdx}" contenteditable="false" class="font-black underline decoration-2 cursor-pointer select-none whitespace-nowrap transition-all ${colorCls}" ${style} title="${titleText}">${escapeHtml(seg.text)}</span>`,
           ZWSP
@@ -378,7 +389,13 @@ export default function RoutineElementInCanvas({
         const detail = pinchDetails[workerIdx];
         const isSubstituted = Boolean(detail && detail.name && detail.name !== "none");
         const payStatus = checkStudentRoutinePaid(routine, currentWorker, ledgerHistory);
-        const isPaid = payStatus.isPaid;
+        // 일반 지급 또는 대타 지급이 있어도 지급 취소는 가능
+        const isPaid = payStatus.isPaid || payStatus.isSubstitutePaid;
+        const paidNameClass = payStatus.isPaid
+          ? "text-lime-300 font-black"
+          : payStatus.isSubstitutePaid
+            ? "text-orange-300 font-black"
+            : "text-amber-300";
 
         return (
           <BoardItemPopup
@@ -387,7 +404,7 @@ export default function RoutineElementInCanvas({
             header={
               <BoardItemPopupHeader
                 name={currentWorker || "당번"}
-                nameClass={isPaid ? "text-lime-300 font-black" : "text-amber-300"}
+                nameClass={paidNameClass}
                 tag={isSubstituted ? <span className="text-[10px] text-amber-400 font-bold">(대타)</span> : null}
               />
             }

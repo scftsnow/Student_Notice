@@ -413,6 +413,12 @@ export default function BoardClient({
                     theme === "white"
                       ? "text-lime-700 bg-lime-100/90 px-1 rounded font-black drop-shadow-sm"
                       : "text-lime-300 font-extrabold drop-shadow-[0_0_8px_rgba(163,230,53,0.85)]";
+                } else if (payStatus.isSubstitutePaid) {
+                  // 대타 급여는 일반 지급 하이라이트와 별도로 주황색으로 표시
+                  workerColorCls =
+                    theme === "white"
+                      ? "text-orange-700 bg-orange-100/90 px-1 rounded font-black drop-shadow-sm"
+                      : "text-orange-300 font-extrabold drop-shadow-[0_0_8px_rgba(251,146,60,0.85)]";
                 } else if (isSubstituted) {
                   workerColorCls = "text-amber-400 font-black drop-shadow-sm";
                 } else {
@@ -425,8 +431,14 @@ export default function BoardClient({
                     // 주의: 기본 drop-shadow-sm을 두면 지급 형광(drop-shadow-[...])과
                     // 같은 filter 속성을 두고 경합해 형광이 지므로 두지 않는다 (미리보기 칩과 동일).
                     className={`font-black underline decoration-2 whitespace-nowrap transition-colors ${workerColorCls}`}
-                    style={routineColor && !isSubstituted && !payStatus.isPaid ? { color: routineColor } : undefined}
-                    title={payStatus.isPaid ? `${currentWorker} — ${payStatus.periodLabel} 지급 완료` : undefined}
+                    style={routineColor && !isSubstituted && !payStatus.isPaid && !payStatus.isSubstitutePaid ? { color: routineColor } : undefined}
+                    title={
+                      payStatus.isPaid
+                        ? `${currentWorker} — ${payStatus.periodLabel} 지급 완료`
+                        : payStatus.isSubstitutePaid
+                          ? `${currentWorker} — ${payStatus.periodLabel} 대타 급여 지급 완료`
+                          : undefined
+                    }
                   >
                     {seg.text}
                   </span>

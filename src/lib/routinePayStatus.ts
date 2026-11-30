@@ -1,10 +1,11 @@
 import { ClassroomRoutine, LedgerRecord } from "@/types/classroom";
 
-/** 대타 급여 장부 기록 표시자 — 지급 상태/중복지급 판정에서 제외한다. */
+/** 대타 급여 장부 기록 표시자 */
 export const SUBSTITUTE_PAY_MARKER = "(대타)";
 
 export interface RoutinePayPeriodStatus {
-  isPaid: boolean;
+  isPaid: boolean; // 일반(원래 당번) 급여 지급 여부
+  isSubstitutePaid: boolean; // 대타 급여만 지급된 여부 (별도 표시용)
   periodLabel: string; // "오늘" | "이번 주" | "이번 달" | "건당"
   paidAt?: string; // e.g. "2026-09-14 11:05"
   recordId?: number | string; // 원장 기록 식별자 (지급 취소용)
@@ -65,8 +66,6 @@ function isRoutineSalaryRecord(
 
   // 해당 업무 루틴 급여인지 검사
   const desc = record.desc || "";
-  // 대타로 지급된 건은 지급 상태/중복지급 판정에서 제외
-  if (desc.includes(SUBSTITUTE_PAY_MARKER)) return false;
   return (
     desc.includes(`${routine.name} 당번 급여`) ||
     desc.includes(`${routine.name} 급여`) ||
@@ -101,6 +100,11 @@ function isInPayPeriod(
   return false;
 }
 
+/** 대타 급여 기록인지 */
+function isSubstituteRecord(record: LedgerRecord): boolean {
+  return (record.desc || "").includes(SUBSTITUTE_PAY_MARKER);
+}
+
 /**
  * 해당 주기에 특정 학생에게 지급된 횟수.
  * 대타 중복 등 한 명이 여러 몫을 맡은 경우, 맡은 횟수에서 이 횟수를 뺀 만큼만
@@ -121,6 +125,8 @@ export function countStudentRoutinePaid(
   for (const record of ledgerHistory) {
     if (record.type !== "입금") continue;
     if (!isRoutineSalaryRecord(record, routine, studentName)) continue;
+    // 대타 급여는 중복지급 방지 카운트에서 제외 (별도 표시만)
+    if (isSubstituteRecord(record)) continue;
     // 순서 변경 시점 이전의 오늘 지급 기록은 무시 (재지급 가능)
     if (resetAt && resetDay && record.date.startsWith(resetDay) && record.date < resetAt) continue;
     if (isInPayPeriod(record, cycle, bounds)) count++;
@@ -144,7 +150,7 @@ export function checkStudentRoutinePaid(
 ): RoutinePayPeriodStatus {
   if (!routine || !studentName || !ledgerHistory || ledgerHistory.length === 0) {
     const defaultLabel = defaultPeriodLabel(routine?.payCycle);
-    return { isPaid: false, periodLabel: defaultLabel };
+    return { isPaid: false, isSubstitutePaid: false, periodLabel: defaultLabel };
   }
 
   const cycle = routine.payCycle || "건당";
@@ -153,15 +159,31 @@ export function checkStudentRoutinePaid(
   const resetAt = routine.paidResetAt;
   const resetDay = resetAt ? resetAt.slice(0, 10) : null;
 
+  type PaidInfo = { paidAt: string; recordId?: number | string };
+  let normalPaid: PaidInfo | null = null;
+  let substitutePaid: PaidInfo | null = null;
+
   for (const record of ledgerHistory) {
     if (record.type !== "입금") continue;
     if (!isRoutineSalaryRecord(record, routine, studentName)) continue;
     if (resetAt && resetDay && record.date.startsWith(resetDay) && record.date < resetAt) continue;
     if (!isInPayPeriod(record, cycle, bounds)) continue;
 
-    const recordDateStr = record.date || ""; // e.g. "2026-09-14 11:05"
-    return { isPaid: true, periodLabel: bounds.periodLabel, paidAt: recordDateStr, recordId: record.id };
+    const info: PaidInfo = { paidAt: record.date || "", recordId: record.id };
+    if (isSubstituteRecord(record)) {
+      if (!substitutePaid) substitutePaid = info;
+    } else if (!normalPaid) {
+      normalPaid = info;
+    }
+    if (normalPaid && substitutePaid) break;
   }
 
-  return { isPaid: false, periodLabel: bounds.periodLabel };
+  const primary = normalPaid || substitutePaid;
+  return {
+    isPaid: Boolean(normalPaid),
+    isSubstitutePaid: Boolean(substitutePaid),
+    periodLabel: bounds.periodLabel,
+    paidAt: primary?.paidAt,
+    recordId: primary?.recordId,
+  };
 }
