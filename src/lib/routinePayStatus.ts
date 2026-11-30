@@ -1,5 +1,8 @@
 import { ClassroomRoutine, LedgerRecord } from "@/types/classroom";
 
+/** 대타 급여 장부 기록 표시자 — 지급 상태/중복지급 판정에서 제외한다. */
+export const SUBSTITUTE_PAY_MARKER = "(대타)";
+
 export interface RoutinePayPeriodStatus {
   isPaid: boolean;
   periodLabel: string; // "오늘" | "이번 주" | "이번 달" | "건당"
@@ -62,6 +65,8 @@ function isRoutineSalaryRecord(
 
   // 해당 업무 루틴 급여인지 검사
   const desc = record.desc || "";
+  // 대타로 지급된 건은 지급 상태/중복지급 판정에서 제외
+  if (desc.includes(SUBSTITUTE_PAY_MARKER)) return false;
   return (
     desc.includes(`${routine.name} 당번 급여`) ||
     desc.includes(`${routine.name} 급여`) ||

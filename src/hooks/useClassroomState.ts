@@ -23,7 +23,7 @@ import { DEFAULT_BUNDLES } from "@/lib/defaultBundles";
 import { DEFAULT_LAYOUTS, DEFAULT_NOTICE_CARD } from "@/lib/boardDefaults";
 import { parsePinchHitters, parsePinchHitterDetails, serializePinchHitters, resolveStudentName, getActiveRoutineWorkers } from "@/lib/routineUtils";
 import { updateCurrencyName, saveClassroomSnapshot, loadClassroomSnapshot } from "@/app/actions";
-import { countStudentRoutinePaid } from "@/lib/routinePayStatus";
+import { countStudentRoutinePaid, SUBSTITUTE_PAY_MARKER } from "@/lib/routinePayStatus";
 import { AVOID_GROUPS_STORAGE_KEY } from "@/hooks/useAvoidGroups";
 
 export interface ClassroomStateOptions {
@@ -1505,13 +1505,13 @@ export function useClassroomState(options?: ClassroomStateOptions) {
         if (!rosterNames.has(wName)) continue;
         occurrences.set(wName, (occurrences.get(wName) ?? 0) + 1);
       }
-      const payPlan: { name: string; times: number }[] = [];
+      const payPlan: { name: string; times: number; isSubstitute: boolean }[] = [];
       const alreadyPaidWorkers: string[] = [];
       occurrences.forEach((count, name) => {
         const isSubstitute = substituteNames.has(name);
         const priorCount = isSubstitute ? 0 : countStudentRoutinePaid(r, name, ledgerHistory);
         const times = Math.max(0, count - priorCount);
-        if (times > 0) payPlan.push({ name, times });
+        if (times > 0) payPlan.push({ name, times, isSubstitute });
         else alreadyPaidWorkers.push(name);
       });
 
@@ -1545,7 +1545,7 @@ export function useClassroomState(options?: ClassroomStateOptions) {
             "학급 국고",
             p.name,
             p.name,
-            `${r.name} 당번 급여 (${r.payCycle || "1회"})`,
+            `${r.name} 당번 급여 (${r.payCycle || "1회"})${p.isSubstitute ? ` ${SUBSTITUTE_PAY_MARKER}` : ""}`,
             r.pay,
             taxPerWorker,
             [p.name]
@@ -1619,7 +1619,7 @@ export function useClassroomState(options?: ClassroomStateOptions) {
                   "학급 국고",
                   s.name,
                   s.name,
-                  `${r.name} 당번 급여 (${r.payCycle || "1회"})`,
+                  `${r.name} 당번 급여 (${r.payCycle || "1회"})${substituteNames.has(s.name) ? ` ${SUBSTITUTE_PAY_MARKER}` : ""}`,
                   r.pay,
                   taxPerWorker,
                   [s.name]
