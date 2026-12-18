@@ -227,6 +227,20 @@ export default function FreeCardItem({
             isFocused.current = true;
             wasFocusedRef.current = true;
           }}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) {
+              e.preventDefault();
+              document.execCommand("undo");
+              if (editorRef.current) onUpdate(card.id, editorRef.current.innerHTML);
+              return;
+            }
+            if ((e.ctrlKey || e.metaKey) && (e.key === "y" || e.key === "Y")) {
+              e.preventDefault();
+              document.execCommand("redo");
+              if (editorRef.current) onUpdate(card.id, editorRef.current.innerHTML);
+              return;
+            }
+          }}
           onPaste={handlePaste}
           onInput={(e) => onUpdate(card.id, e.currentTarget.innerHTML)}
           className="inline-block max-w-full min-h-[1.4em] min-w-[60px] outline-none font-bold cursor-text select-text leading-relaxed tracking-tight freecard-editor-text box-border break-words"
